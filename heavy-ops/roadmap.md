@@ -11,6 +11,7 @@ Les mois sont théoriques : ils donnent l'ordre des étapes. Le détail des user
 | 1 | Cadrer et mesurer | Les deux | Tag `v0.2-cadrage` | En partie atteint |
 | 2 | Réduire les données et les appels (US 1, 2 et 3) | heavy-ops | [PR 1](https://github.com/foucauldlecuyer/eco-training-starters/pull/1) et [PR 2](https://github.com/foucauldlecuyer/eco-training-starters/pull/2) | Atteint |
 | 2 | Contrôler le budget à chaque PR | heavy-ops | [PR 3](https://github.com/foucauldlecuyer/eco-training-starters/pull/3) | Atteint |
+| 3 | Raccourcir le parcours (US 10) | Focus-Domino | Parcours chronométré | À faire |
 | 3 et 4 | Rester utilisable sur les terminaux anciens | Focus-Domino | Résultats des tests | À faire |
 | 5 | Limiter la conservation des données (US 9) | Focus-Domino | Test de la purge | À faire |
 | 6 | Mesurer l'écart et décider de la suite | Les deux | ACV recalculée | À faire |
@@ -46,10 +47,17 @@ La CI refait cette mesure à chaque PR qui touche heavy-ops. Elle échoue si un 
 | US 7 et 8, scripts tiers et icônes | Mois 3 et 4 | Retirées | L'application ne charge ni script tiers ni image. |
 | Limite d'un rappel par jour | Mois 2 | Remplacée par une règle | Focus-Domino n'envoie aucun rappel. La règle devient : aucun appel au serveur sans action de l'utilisateur. |
 | US 9, conservation des données | Mois 5, à rédiger | Mois 5, rédigée | Elle concerne Focus-Domino, car heavy-ops n'a pas de vrais comptes. |
+| US 10, parcours court | Absente | Mois 3 | Elle apporte presque tout le gain prévu : 5,1 g sur 5,4. Sans elle, la cible de 26 g n'est pas atteignable. |
 
-Les US en réserve ne sont pas comptées dans les 14 jours du budget. Elles seront reprises si une mesure montre qu'elles sont utiles.
+L'US 10 ajoute 2 jours au budget, qui passe de 14 à 16 jours. Les US en réserve n'y sont pas comptées. Elles seront reprises si une mesure montre qu'elles sont utiles.
 
 ## Prochaines étapes
+
+### Mois 3 : Parcours court
+
+- Afficher le domino du jour dès l'ouverture, sans aucun clic.
+- Chronométrer 3 personnes sur la consultation et sur la création d'un but.
+- **Jalon atteint si** la consultation prend 40 secondes au plus, et la création 8 minutes au plus.
 
 ### Mois 3 et 4 : Terminaux anciens
 
@@ -68,10 +76,6 @@ Les US en réserve ne sont pas comptées dans les 14 jours du budget. Elles sero
 - Refaire les mesures avec le même protocole qu'au mois 1.
 - Recalculer l'ACV de Focus-Domino. Cible : 26 g de CO2e au plus par unité fonctionnelle, contre 31 g.
 - Garder, corriger ou retirer chaque pratique selon son résultat.
-
-## Décision à prendre
-
-Raccourcir le parcours de Focus-Domino apporte presque tout le gain prévu : 5,1 g sur 5,4. Ce travail n'a pourtant ni user story ni ligne dans le budget financier. Il faut l'ajouter avant le mois 3, sinon la cible de 26 g n'est pas atteignable.
 
 ## Risques
 
