@@ -8,10 +8,12 @@
   "scripts": {
     "dev": "concurrently -n front,back -c cyan,magenta \"npm run dev --workspace frontend\" \"npm run dev --workspace backend\"",
     "build": "npm run build --workspace backend && npm run build --workspace frontend",
+    "measure": "node scripts/measure.mjs",
     "analyze": "node scripts/analyze.mjs",
     "lighthouse": "node scripts/lighthouse.mjs"
   },
   "devDependencies": {
-    "concurrently": "^9.0.1"
+    "concurrently": "^9.0.1",
+    "playwright": "^1.64.1"
   }
 }

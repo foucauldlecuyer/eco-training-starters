@@ -7,8 +7,7 @@ export default defineConfig({
     port: 5173,
     strictPort: true,
     proxy: {
-      '/api': 'http://localhost:4100',
-      '/assets': 'http://localhost:4100'
+      '/api': 'http://localhost:4100'
     }
   }
 });
