@@ -20,8 +20,8 @@ Les mois sont théoriques : ils donnent l'ordre des étapes. Le détail des user
 
 ### Mois 1 : Cadrer et mesurer
 
-- **Fait :** ACV simplifiée, budget environnemental, backlog v2 et mesure de départ sur le build de production.
-- **Reste à faire :** le référentiel de bonnes pratiques et la sensibilisation des parties prenantes.
+- **Fait :** ACV simplifiée, budget environnemental, [référentiel](referentiel.md), backlog v2 et mesure de départ sur le build de production.
+- **Reste à faire :** la sensibilisation des parties prenantes.
 
 ### Mois 2 : Réduire les données et les appels
 
