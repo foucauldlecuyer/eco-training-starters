@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { NavLink, Route, Routes } from 'react-router-dom';
 
 type SummaryCard = { label: string; value: string };
@@ -6,6 +6,9 @@ type DashboardPayload = {
   summary: SummaryCard[];
   charts: Array<{ label: string; points: number[] }>;
   logs: Array<{ level: string; message: string; source: string }>;
+  statusCounts: Record<string, number>;
+  teams: TeamSummary[];
+  urgentRecords: UrgentRecord[];
   generatedAt: string;
 };
 type RecordRow = {
@@ -18,32 +21,28 @@ type RecordRow = {
   notes: string;
   history: Array<{ timestamp: string; message: string }>;
 };
-type SettingsPayload = {
-  pollingMs: number;
-  autoRefresh: boolean;
-  retainedWidgets: string[];
+type RecordsPayload = { total: number; records: RecordRow[] };
+type UrgentRecord = {
+  id: string;
+  team: string;
+  owner: string;
+  status: string;
+  score: number;
+  excerpt: string;
+  historyCount: number;
 };
-type AnalyticsPayload = {
-  summary: SummaryCard[];
-  charts: Array<{ label: string; points: number[] }>;
-  logs: Array<{ level: string; message: string; source: string }>;
-  settings: SettingsPayload;
-};
-type TeamSnapshot = {
+type TeamSummary = {
   key: string;
-  label: string;
   total: number;
   average: number;
   warningCount: number;
   reviewCount: number;
 };
-type StatusSnapshot = {
-  key: string;
-  label: string;
-  count: number;
-  tone: string;
+type SettingsPayload = {
+  pollingMs: number;
+  autoRefresh: boolean;
+  retainedWidgets: string[];
 };
-
 const TEAM_LABELS: Record<string, string> = {
   support: 'Support premium',
   ops: 'Exploitation',
@@ -56,6 +55,8 @@ const STATUS_META: Record<string, { label: string; tone: string }> = {
   warning: { label: 'Sous surveillance', tone: 'warning' },
   review: { label: 'A arbitrer', tone: 'review' }
 };
+
+const FIRST_RECORD_NUMBER = 1204;
 
 const CHART_TITLES = [
   'Flux support',
@@ -83,8 +84,10 @@ function formatDateTime(value: string) {
   }).format(new Date(value));
 }
 
-function formatRecordId(record: RecordRow, index: number) {
-  return record.team.slice(0, 3).toUpperCase() + '-' + String(index + 1204).padStart(4, '0');
+// The number comes from the record itself, so it is the same on every screen and page.
+function formatRecordId(record: { id: string; team: string }) {
+  const rowNumber = Number(record.id.replace('row-', ''));
+  return record.team.slice(0, 3).toUpperCase() + '-' + String(rowNumber - 1 + FIRST_RECORD_NUMBER);
 }
 
 function average(values: number[]) {
@@ -143,7 +146,7 @@ function LoginPage({ onAuthenticate }: { onAuthenticate: (token: string) => void
   );
 }
 
-function Sidebar({ summary, statusSummary }: { summary: SummaryCard[]; statusSummary: StatusSnapshot[] }) {
+function Sidebar({ summary, statusCounts }: { summary: SummaryCard[]; statusCounts: Record<string, number> }) {
   return (
     <aside className="ops-sidebar">
       <div className="ops-sidebar-block">
@@ -176,10 +179,10 @@ function Sidebar({ summary, statusSummary }: { summary: SummaryCard[]; statusSum
       <div className="ops-sidebar-block">
         <p className="ops-eyebrow">Etat des files</p>
         <div className="ops-status-stack">
-          {statusSummary.map((item) => (
-            <div key={item.key} className="ops-status-row">
-              <span className={'ops-status-pill ' + item.tone}>{item.label}</span>
-              <strong>{item.count}</strong>
+          {Object.entries(STATUS_META).map(([key, meta]) => (
+            <div key={key} className="ops-status-row">
+              <span className={'ops-status-pill ' + meta.tone}>{meta.label}</span>
+              <strong>{statusCounts[key] ?? 0}</strong>
             </div>
           ))}
         </div>
@@ -188,17 +191,7 @@ function Sidebar({ summary, statusSummary }: { summary: SummaryCard[]; statusSum
   );
 }
 
-function DashboardPage({
-  dashboard,
-  statusSummary,
-  teamSummary,
-  urgentRecords
-}: {
-  dashboard: DashboardPayload;
-  statusSummary: StatusSnapshot[];
-  teamSummary: TeamSnapshot[];
-  urgentRecords: RecordRow[];
-}) {
+function DashboardPage({ dashboard }: { dashboard: DashboardPayload }) {
   return (
     <div className="ops-stack">
       <section className="ops-hero-panel">
@@ -230,7 +223,7 @@ function DashboardPage({
             </div>
           </div>
           <div className="ops-chart-grid">
-            {dashboard.charts.slice(0, 6).map((chart, index) => (
+            {dashboard.charts.map((chart, index) => (
               <article key={chart.label} className="ops-trend-card">
                 <div className="ops-card-header">
                   <h3>{CHART_TITLES[index] ?? chart.label}</h3>
@@ -276,18 +269,18 @@ function DashboardPage({
             </div>
           </div>
           <div className="ops-summary-grid compact">
-            {statusSummary.map((item) => (
-              <article key={item.key} className="ops-summary-card compact">
-                <span>{item.label}</span>
-                <strong>{item.count}</strong>
+            {Object.entries(STATUS_META).map(([key, meta]) => (
+              <article key={key} className="ops-summary-card compact">
+                <span>{meta.label}</span>
+                <strong>{dashboard.statusCounts[key] ?? 0}</strong>
               </article>
             ))}
           </div>
           <div className="ops-team-list">
-            {teamSummary.map((team) => (
+            {dashboard.teams.map((team) => (
               <div key={team.key} className="ops-team-row">
                 <div>
-                  <strong>{team.label}</strong>
+                  <strong>{teamLabel(team.key)}</strong>
                   <span>{team.total} dossiers actifs</span>
                 </div>
                 <div className="ops-team-meta">
@@ -307,16 +300,16 @@ function DashboardPage({
             </div>
           </div>
           <div className="ops-watch-list">
-            {urgentRecords.map((record, index) => {
+            {dashboard.urgentRecords.map((record) => {
               const meta = statusInfo(record.status);
               return (
                 <article key={record.id} className="ops-watch-card">
                   <div className="ops-card-header">
-                    <strong>{formatRecordId(record, index)}</strong>
+                    <strong>{formatRecordId(record)}</strong>
                     <span className={'ops-status-pill ' + meta.tone}>{meta.label}</span>
                   </div>
                   <p>{teamLabel(record.team)} · {record.owner}</p>
-                  <small>{record.notes.slice(0, 118)}...</small>
+                  <small>{record.excerpt}...</small>
                 </article>
               );
             })}
@@ -327,17 +320,38 @@ function DashboardPage({
   );
 }
 
-function TablePage({ records }: { records: RecordRow[] }) {
-  const [selectedId, setSelectedId] = useState(records[0]?.id ?? '');
+function TablePage() {
+  const [records, setRecords] = useState<RecordRow[]>([]);
+  const [total, setTotal] = useState<number | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [pending, setPending] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  async function loadMore(offset: number, signal?: AbortSignal) {
+    setPending(true);
+    setError(null);
+    try {
+      const page = await fetchJson<RecordsPayload>('/api/records?offset=' + offset, { signal });
+      setRecords((current) => [...current.slice(0, offset), ...page.records]);
+      setTotal(page.total);
+      setPending(false);
+    } catch (loadError) {
+      if (signal?.aborted) {
+        return;
+      }
+      setError(loadError instanceof Error ? loadError.message : 'Chargement impossible');
+      setPending(false);
+    }
+  }
 
   useEffect(() => {
-    if (!records.some((record) => record.id === selectedId)) {
-      setSelectedId(records[0]?.id ?? '');
-    }
-  }, [records, selectedId]);
+    const controller = new AbortController();
+    loadMore(0, controller.signal);
+    return () => controller.abort();
+  }, []);
 
-  const selectedIndex = records.findIndex((record) => record.id === selectedId);
-  const selectedRecord = selectedIndex >= 0 ? records[selectedIndex] : records[0];
+  const selectedRecord = records.find((record) => record.id === selectedId) ?? records[0];
+  const remaining = total === null ? 0 : total - records.length;
 
   return (
     <div className="ops-stack">
@@ -351,7 +365,7 @@ function TablePage({ records }: { records: RecordRow[] }) {
 
       <section className="ops-records-grid">
         <article className="ops-panel ops-record-list">
-          {records.slice(0, 18).map((record, index) => {
+          {records.map((record) => {
             const meta = statusInfo(record.status);
             const isSelected = record.id === selectedRecord?.id;
             return (
@@ -362,7 +376,7 @@ function TablePage({ records }: { records: RecordRow[] }) {
                 onClick={() => setSelectedId(record.id)}
               >
                 <div className="ops-card-header">
-                  <strong>{formatRecordId(record, index)}</strong>
+                  <strong>{formatRecordId(record)}</strong>
                   <span className={'ops-status-pill ' + meta.tone}>{meta.label}</span>
                 </div>
                 <div className="ops-record-meta">
@@ -376,6 +390,12 @@ function TablePage({ records }: { records: RecordRow[] }) {
               </button>
             );
           })}
+          {error ? <p className="ops-inline-error">{error}</p> : null}
+          {remaining > 0 || error ? (
+            <button type="button" className="ops-load-more" onClick={() => loadMore(records.length)} disabled={pending}>
+              {pending ? 'Chargement...' : error ? 'Reessayer' : 'Afficher plus (' + remaining + ' restants)'}
+            </button>
+          ) : null}
         </article>
 
         <aside className="ops-panel ops-record-detail">
@@ -384,7 +404,7 @@ function TablePage({ records }: { records: RecordRow[] }) {
               <div className="ops-section-header">
                 <div>
                   <p className="ops-eyebrow">Detail</p>
-                  <h2>{formatRecordId(selectedRecord, Math.max(selectedIndex, 0))}</h2>
+                  <h2>{formatRecordId(selectedRecord)}</h2>
                 </div>
                 <span className={'ops-status-pill ' + statusInfo(selectedRecord.status).tone}>
                   {statusInfo(selectedRecord.status).label}
@@ -434,15 +454,7 @@ function TablePage({ records }: { records: RecordRow[] }) {
   );
 }
 
-function AnalyticsPage({
-  analytics,
-  teamSummary,
-  urgentRecords
-}: {
-  analytics: AnalyticsPayload;
-  teamSummary: TeamSnapshot[];
-  urgentRecords: RecordRow[];
-}) {
+function AnalyticsPage({ dashboard }: { dashboard: DashboardPayload }) {
   return (
     <div className="ops-stack">
       <section className="ops-hero-panel compact">
@@ -462,10 +474,10 @@ function AnalyticsPage({
             </div>
           </div>
           <div className="ops-ranking-list">
-            {teamSummary.map((team) => (
+            {dashboard.teams.map((team) => (
               <div key={team.key} className="ops-ranking-row">
                 <div>
-                  <strong>{team.label}</strong>
+                  <strong>{teamLabel(team.key)}</strong>
                   <small>{team.total} dossiers</small>
                 </div>
                 <div className="ops-ranking-bar">
@@ -485,7 +497,7 @@ function AnalyticsPage({
             </div>
           </div>
           <div className="ops-signal-list">
-            {analytics.charts.slice(0, 4).map((chart, index) => (
+            {dashboard.charts.slice(0, 4).map((chart, index) => (
               <div key={chart.label} className="ops-signal-row">
                 <div className="ops-card-header">
                   <strong>{CHART_TITLES[index] ?? chart.label}</strong>
@@ -511,7 +523,7 @@ function AnalyticsPage({
             </div>
           </div>
           <div className="ops-summary-grid compact">
-            {analytics.summary.map((item) => (
+            {dashboard.summary.map((item) => (
               <article key={item.label} className="ops-summary-card compact">
                 <span>{item.label}</span>
                 <strong>{item.value}</strong>
@@ -528,13 +540,13 @@ function AnalyticsPage({
             </div>
           </div>
           <div className="ops-watch-list">
-            {urgentRecords.map((record, index) => (
+            {dashboard.urgentRecords.map((record) => (
               <article key={record.id} className="ops-watch-card compact">
                 <div className="ops-card-header">
-                  <strong>{formatRecordId(record, index)}</strong>
+                  <strong>{formatRecordId(record)}</strong>
                   <span>{teamLabel(record.team)}</span>
                 </div>
-                <small>{record.history.length} evenement(s) · {record.score} pts</small>
+                <small>{record.historyCount} evenement(s) · {record.score} pts</small>
               </article>
             ))}
           </div>
@@ -544,7 +556,26 @@ function AnalyticsPage({
   );
 }
 
-function SettingsPage({ settings }: { settings: SettingsPayload }) {
+function SettingsPage() {
+  const [settings, setSettings] = useState<SettingsPayload | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    fetchJson<SettingsPayload>('/api/settings', { signal: controller.signal })
+      .then(setSettings)
+      .catch((loadError: Error) => {
+        if (!controller.signal.aborted) {
+          setError(loadError.message);
+        }
+      });
+    return () => controller.abort();
+  }, []);
+
+  if (!settings) {
+    return <p className={error ? 'ops-inline-error' : undefined}>{error ?? 'Chargement des reglages...'}</p>;
+  }
+
   return (
     <div className="ops-stack">
       <section className="ops-hero-panel compact">
@@ -626,117 +657,38 @@ function SettingsPage({ settings }: { settings: SettingsPayload }) {
 export default function OpsApp() {
   const [sessionToken, setSessionToken] = useState<string | null>(() => window.localStorage.getItem('ops-session'));
   const [dashboard, setDashboard] = useState<DashboardPayload | null>(null);
-  const [records, setRecords] = useState<RecordRow[]>([]);
-  const [settings, setSettings] = useState<SettingsPayload | null>(null);
-  const [analytics, setAnalytics] = useState<AnalyticsPayload | null>(null);
 
   useEffect(() => {
     if (!sessionToken) {
       return;
     }
 
-    function loadAll() {
-      Promise.all([
-        fetchJson<DashboardPayload>('/api/dashboard'),
-        fetchJson<RecordRow[]>('/api/records'),
-        fetchJson<SettingsPayload>('/api/settings'),
-        fetchJson<AnalyticsPayload>('/api/analytics')
-      ]).then(([dashboardPayload, recordPayload, settingsPayload, analyticsPayload]) => {
-        setDashboard(dashboardPayload);
-        setRecords(recordPayload);
-        setSettings(settingsPayload);
-        setAnalytics(analyticsPayload);
-      });
+    function loadDashboard() {
+      fetchJson<DashboardPayload>('/api/dashboard').then(setDashboard);
     }
 
-    loadAll();
-    const timer = window.setInterval(loadAll, 5000);
+    loadDashboard();
+    const timer = window.setInterval(loadDashboard, 5000);
     return () => window.clearInterval(timer);
   }, [sessionToken]);
-
-  const statusSummary = useMemo<StatusSnapshot[]>(() => {
-    const counts = records.reduce<Record<string, number>>((accumulator, record) => {
-      accumulator[record.status] = (accumulator[record.status] ?? 0) + 1;
-      return accumulator;
-    }, {});
-
-    return Object.keys(STATUS_META).map((key) => ({
-      key,
-      label: STATUS_META[key].label,
-      tone: STATUS_META[key].tone,
-      count: counts[key] ?? 0
-    }));
-  }, [records]);
-
-  const teamSummary = useMemo<TeamSnapshot[]>(() => {
-    const buckets = records.reduce<
-      Record<string, { total: number; scoreTotal: number; warningCount: number; reviewCount: number }>
-    >((accumulator, record) => {
-      if (!accumulator[record.team]) {
-        accumulator[record.team] = { total: 0, scoreTotal: 0, warningCount: 0, reviewCount: 0 };
-      }
-
-      accumulator[record.team].total += 1;
-      accumulator[record.team].scoreTotal += record.score;
-      if (record.status === 'warning') {
-        accumulator[record.team].warningCount += 1;
-      }
-      if (record.status === 'review') {
-        accumulator[record.team].reviewCount += 1;
-      }
-
-      return accumulator;
-    }, {});
-
-    return Object.entries(buckets)
-      .map(([key, bucket]) => ({
-        key,
-        label: teamLabel(key),
-        total: bucket.total,
-        average: Math.round(bucket.scoreTotal / bucket.total),
-        warningCount: bucket.warningCount,
-        reviewCount: bucket.reviewCount
-      }))
-      .sort((left, right) => right.average - left.average);
-  }, [records]);
-
-  const urgentRecords = useMemo(() => {
-    return [...records]
-      .filter((record) => record.status !== 'ok' || record.score >= 70)
-      .sort((left, right) => right.score + right.history.length * 4 - (left.score + left.history.length * 4))
-      .slice(0, 6);
-  }, [records]);
 
   if (!sessionToken) {
     return <LoginPage onAuthenticate={setSessionToken} />;
   }
 
-  if (!dashboard || !settings || !analytics) {
+  if (!dashboard) {
     return <main className="ops-loading-shell"><p>Chargement du cockpit...</p></main>;
   }
 
   return (
     <div className="ops-app">
-      <Sidebar summary={dashboard.summary} statusSummary={statusSummary} />
+      <Sidebar summary={dashboard.summary} statusCounts={dashboard.statusCounts} />
       <main className="ops-content">
         <Routes>
-          <Route
-            path="/"
-            element={
-              <DashboardPage
-                dashboard={dashboard}
-                statusSummary={statusSummary}
-                teamSummary={teamSummary}
-                urgentRecords={urgentRecords}
-              />
-            }
-          />
-          <Route path="/table" element={<TablePage records={records} />} />
-          <Route
-            path="/analytics"
-            element={<AnalyticsPage analytics={analytics} teamSummary={teamSummary} urgentRecords={urgentRecords} />}
-          />
-          <Route path="/settings" element={<SettingsPage settings={settings} />} />
+          <Route path="/" element={<DashboardPage dashboard={dashboard} />} />
+          <Route path="/table" element={<TablePage />} />
+          <Route path="/analytics" element={<AnalyticsPage dashboard={dashboard} />} />
+          <Route path="/settings" element={<SettingsPage />} />
         </Routes>
       </main>
     </div>

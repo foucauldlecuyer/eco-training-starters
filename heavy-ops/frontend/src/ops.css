@@ -113,6 +113,19 @@ a {
   cursor: wait;
 }
 
+.ops-load-more {
+  padding: 12px 18px;
+  border: 1px solid var(--ops-line);
+  border-radius: 999px;
+  background: none;
+  cursor: pointer;
+}
+
+.ops-load-more:disabled {
+  opacity: 0.7;
+  cursor: wait;
+}
+
 .ops-inline-error {
   color: #ffd0c7;
 }
@@ -413,6 +426,12 @@ a {
 
 .ops-records-grid {
   grid-template-columns: minmax(360px, 0.9fr) minmax(0, 1.1fr);
+  align-items: start;
+}
+
+.ops-records-grid .ops-record-detail {
+  position: sticky;
+  top: 24px;
 }
 
 .ops-record-list {

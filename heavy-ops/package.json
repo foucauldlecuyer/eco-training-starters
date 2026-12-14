@@ -8,6 +8,7 @@
   "scripts": {
     "dev": "concurrently -n front,back -c cyan,magenta \"npm run dev --workspace frontend\" \"npm run dev --workspace backend\"",
     "build": "npm run build --workspace backend && npm run build --workspace frontend",
+    "test": "npm test --workspace backend",
     "measure": "node scripts/measure.mjs",
     "analyze": "node scripts/analyze.mjs",
     "lighthouse": "node scripts/lighthouse.mjs"
