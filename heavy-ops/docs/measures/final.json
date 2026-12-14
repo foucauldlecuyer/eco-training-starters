@@ -1,0 +1,51 @@
+{
+  "label": "final",
+  "date": "2026-12-14T11:39:56.930Z",
+  "environment": {
+    "chromium": "156.0.8078.4",
+    "node": "v24.22.2",
+    "viewport": "1350x940"
+  },
+  "screens": {
+    "dashboard": {
+      "requests": 4,
+      "kb": 65.5,
+      "jsonKb": 4.2,
+      "dom": 364,
+      "ecoIndex": 81.6
+    },
+    "table": {
+      "requests": 5,
+      "kb": 82,
+      "jsonKb": 20.7,
+      "dom": 294,
+      "ecoIndex": 84.3
+    },
+    "analytics": {
+      "requests": 4,
+      "kb": 65.5,
+      "jsonKb": 4.2,
+      "dom": 236,
+      "ecoIndex": 86.8
+    },
+    "settings": {
+      "requests": 5,
+      "kb": 65.9,
+      "jsonKb": 4.6,
+      "dom": 103,
+      "ecoIndex": 90.9
+    }
+  },
+  "session": {
+    "minutes": 10,
+    "fast": false,
+    "active": {
+      "requests": 13,
+      "kb": 103.5
+    },
+    "hidden": {
+      "requests": 0,
+      "kb": 0
+    }
+  }
+}
