@@ -882,7 +882,6 @@
     }
   ],
   "settings": {
-    "pollingMs": 5000,
     "autoRefresh": true,
     "retainedWidgets": [
       "sales",
