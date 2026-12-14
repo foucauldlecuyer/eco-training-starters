@@ -1,0 +1,46 @@
+name: heavy-ops
+
+on:
+  pull_request:
+    paths: ['heavy-ops/**', '.github/workflows/heavy-ops.yml']
+  push:
+    branches: [main]
+    paths: ['heavy-ops/**', '.github/workflows/heavy-ops.yml']
+
+permissions:
+  contents: read
+
+# A new push replaces the run in progress: no computing time spent on outdated code.
+concurrency:
+  group: heavy-ops-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: heavy-ops
+
+jobs:
+  quality:
+    name: build, tests and environmental budget
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: heavy-ops/package-lock.json
+      - run: npm ci
+      - run: npm run build
+      - run: npm test
+      - run: npx playwright install --with-deps --only-shell chromium
+      - name: Measure and check the budget
+        run: npm run measure -- ci 10 --fast --check
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: measures
+          path: heavy-ops/docs/measures/ci.json
+          if-no-files-found: ignore
+          retention-days: 30
