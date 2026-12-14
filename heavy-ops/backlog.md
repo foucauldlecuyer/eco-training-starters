@@ -1,91 +1,129 @@
-# Backlog heavy-ops
+# Backlog heavy-ops, version 2
 
-## Contexte du projet
+Heavy-ops est un outil interne de supervision : connexion, dashboard, table de dossiers, analytics et paramètres. Il sert de projet miroir à Focus-Domino.
 
-Le projet represente un outil interne avec login, dashboard, table volumineuse, analytics et parametres.
+Cette version corrige la v1 après lecture du code et mesure du build de production. Les cibles viennent du budget environnemental du dossier.
 
-## Thématique 1 : Performance réseau & Optimisation du Polling
+## Synthèse
 
-### US 1 : Mise en pause du rafraîchissement dynamique (API Page Visibility)
-* **Contexte :** En tant qu'opérateur de flux, je veux que le journal d'alertes en direct cesse de rafraîchir ses données lorsque mon onglet de navigateur est en arrière-plan ou minimisé, afin d'éliminer les requêtes réseau inutiles et d'économiser l'énergie de mon terminal.
-* **Objectif :** Éliminer 100 % des requêtes réseau d'actualisation automatisées lorsque l'application n'est pas activement consultée.
-* **1 bonne pratique d’éco-conception ciblée :** Suspendre les requêtes et les traitements asynchrones non visibles ou inutiles pour l'utilisateur.
-* **1 KPI associé :** Nombre de requêtes HTTP générées par minute lorsque l'onglet est inactif.
-* **Repo ou écran concerné :** Écran principal de supervision / Composant `Journal live (alertes)` sur `heavy-ops`.
-* **Critère de réussite :** L'activité réseau de rafraîchissement tombe à 0 au bout de 5 secondes après le changement d'onglet et reprend automatiquement dès que l'utilisateur affiche à nouveau la page.
-* **Niveau de priorité :** Haute (Priorité 1)
+| US | Titre | Priorité | KPI | Départ | Cible | Statut |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | Pause du rafraîchissement quand l'onglet est caché | 1 | Requêtes, onglet caché depuis plus de 5 s | À mesurer | 0 | À faire |
+| 2 | Rafraîchissement toutes les 60 s | 1 | Requêtes en 10 min, onglet actif | 487 | 20 max | À faire |
+| 3 | Pagination des dossiers | 1 | JSON au premier chargement | 156 ko | 31 ko max | À faire |
+| 4 | Cache HTTP des paramètres | 2 | Réponses complètes de `/api/settings` après F5 | 1 | 0 | À faire |
+| 5 | Graphiques à la demande | 2 | Éléments du DOM sur le dashboard | 364 | 300 max | À faire |
+| 6 | Rendus limités aux données modifiées | 3 | Rendus de composants dont les données n'ont pas changé | À mesurer | 0 | Reportée |
+| 9 | Durée de conservation des données | 2 | Comptes inactifs depuis plus de 24 mois | Sans limite | 0 | À faire, sur Focus-Domino |
 
-### US 2 : Allègement de la fréquence du Polling en navigation active
-* **Contexte :** En tant que gestionnaire de flux, je veux que les compteurs d'activité ne s'actualisent que toutes les 60 secondes (au lieu de toutes les 2 secondes), afin de réduire la charge continue sur les serveurs et le processeur client.
-* **Objectif :** Diviser par 30 la fréquence des appels de mise à jour automatiques sur les données de veille globale.
-* **1 bonne pratique d’éco-conception ciblée :** Augmenter le délai de rafraîchissement des données dynamiques (adapter la fraîcheur au strict besoin métier).
-* **1 KPI associé :** Nombre total de requêtes de rafraîchissement par heure et par utilisateur en navigation active.
-* **Repo ou écran concerné :** Écran d'accueil / Bloc `KPI de l’activité (tickets traités)` sur `heavy-ops`.
-* **Critère de réussite :** L'intervalle de temps entre deux appels API de mise à jour des compteurs est configuré par défaut à 60 secondes sans impacter l'arbitrage quotidien des opérateurs.
-* **Niveau de priorité :** Haute (Priorité 1)
+Les US 7 et 8 de la v1 sont retirées (voir la fin du document). Les numéros ne changent pas, pour garder le lien avec le brief 2.
 
----
+Les US 1 à 3 partagent un budget : 150 ko au plus pour 10 minutes de dashboard actif, contre environ 19 Mo au départ. Les valeurs de départ sur 10 minutes sont extrapolées d'une mesure d'une minute, faite le 14/12/2026. Elles seront confirmées par la baseline.
 
-## Thématique 2 : Sobriété des données & Gestion des Datasets
+Ordre de réalisation : US 3, puis US 1 et 2. L'US 2 ne rafraîchit que `/api/dashboard`, qui doit donc déjà contenir les compteurs calculés par l'US 3.
 
-### US 3 : Pagination et chargement à la demande des listes de dossiers
-* **Contexte :** En tant que gestionnaire de dossiers, je veux voir uniquement les 20 dossiers les plus récents par défaut avec un système de déclenchement à la demande, afin de ne pas télécharger un dataset massif au chargement initial de l'application.
-* **Objectif :** Réduire de 80 % le volume initial de données JSON transférées sur le réseau lors de l'accès à la file active.
-* **1 bonne pratique d’éco-conception ciblée :** Limiter le volume de données chargées en paginant les résultats ou en appliquant du lazy-loading.
-* **1 KPI associé :** Poids de la payload JSON initiale renvoyée par l'API (en ko).
-* **Repo ou écran concerné :** Écran `Récapitulatif des statuts des dossiers` sur `heavy-ops`.
-* **Critère de réussite :** Le chargement initial n'affiche que les 20 premières lignes. La suite du tableau ne se charge que si l'opérateur clique explicitement sur le bouton "Afficher plus".
-* **Niveau de priorité :** Haute (Priorité 1)
+## Priorité 1
 
-### US 4 : Mise en cache locale des référentiels et configurations fixes
-* **Contexte :** En tant qu'opérateur, je veux que la liste des types d'alertes et les libellés de statuts soient stockés localement dans mon navigateur après la première consultation, afin d'éviter de les télécharger à chaque rechargement de page.
-* **Objectif :** Supprimer l'exécution de requêtes API redondantes pour les données structurelles statiques.
-* **1 bonne pratique d’éco-conception ciblée :** Mettre en œuvre une stratégie de cache efficace côté client (via `sessionStorage` ou l'en-tête HTTP `Cache-Control`).
-* **1 KPI associé :** Nombre d'appels API redondants vers les endpoints de configuration par session utilisateur.
-* **Repo ou écran concerné :** Système de routage transverse / Tous les écrans sur `heavy-ops`.
-* **Critère de réussite :** Lors d'un rafraîchissement manuel de la page (touche F5), aucune requête réseau n'est émise vers l'endpoint `/api/referentials/statuses` car la donnée est extraite du stockage local.
-* **Niveau de priorité :** Moyenne (Priorité 2)
+### US 1 : Pause du rafraîchissement quand l'onglet est caché
 
----
+En tant qu'opérateur, je veux que le dashboard arrête de se rafraîchir quand je passe sur un autre onglet, afin de ne pas consommer de réseau et de batterie pour un écran que je ne regarde pas.
 
-## Thématique 3 : Optimisation de l'Interface & Consommation CPU
+- **Constat :** `OpsApp.tsx` relance les 4 appels API toutes les 5 secondes, sans tenir compte de la visibilité de l'onglet.
+- **Bonne pratique :** suspendre les traitements inutiles quand la page n'est pas visible.
+- **KPI :** nombre de requêtes émises quand l'onglet est caché depuis plus de 5 secondes. Cible : 0.
+- **Écran :** tous les écrans après connexion.
+- **Critères de réussite :**
+  - étant donné le dashboard ouvert, quand l'onglet est caché depuis plus de 5 secondes, alors aucune requête n'est émise ;
+  - étant donné un onglet caché depuis plus de 60 secondes, quand il redevient visible, alors les données sont rafraîchies une fois, puis le cycle normal reprend.
+- **Test :** test automatisé qui simule l'événement `visibilitychange` et compte les requêtes.
+- **Lien avec Focus-Domino :** aucun appel au serveur sans action de l'utilisateur.
 
-### US 5 : Élimination des graphiques de flux secondaires et lourds
-* **Contexte :** En tant que manager d'équipe, je veux que les graphiques complexes de flux secondaires soient retirés de l'affichage permanent et remplacés par des valeurs textuelles claires, afin de libérer de la mémoire vive et de limiter la fatigue cognitive de mes équipes.
-* **Objectif :** Supprimer les librairies de rendu lourd (Canvas/SVG dynamiques) non indispensables à la prise de décision.
-* **1 bonne pratique d’éco-conception ciblée :** Éliminer les fonctionnalités et widgets non essentiels et privilégier une interface textuelle accessible à une représentation graphique lourde.
-* **1 KPI associé :** Taux moyen d'utilisation du processeur (CPU) par l'onglet du navigateur au repos.
-* **Repo ou écran concerné :** Section centrale `Les flux (graphiques)` sur `heavy-ops`.
-* **Critère de réussite :** Les 3 graphiques de flux secondaires sont supprimés de la vue par défaut, remplacés par des puces d'information épurées. Un bouton optionnel permet d'accéder au graphique uniquement en cas de besoin d'analyse poussée.
-* **Niveau de priorité :** Moyenne (Priorité 2)
+### US 2 : Rafraîchissement toutes les 60 secondes
 
-### US 6 : Optimisation des cycles de rendu (Re-renders) des composants du Dashboard
-* **Contexte :** En tant que développeur, je veux mémoïser les composants du tableau de bord (via `React.memo` ou équivalent) afin d'empêcher des rafraîchissements graphiques en cascade de toute l'interface lorsqu'une seule alerte isolée est reçue.
-* **Objectif :** Réduire de 70 % le nombre total d'opérations de recalcul et de rendu graphique du DOM.
-* **1 bonne pratique d’éco-conception ciblée :** Optimiser le code client JavaScript et maîtriser le cycle de vie du DOM pour réduire la charge machine.
-* **1 KPI associé :** Nombre de rafraîchissements (re-renders) de composants frères mesuré via le profiler par minute.
-* **Repo ou écran concerné :** Composant parent du tableau de bord sur `heavy-ops`.
-* **Critère de réussite :** L'arrivée d'une nouvelle notification dans le composant `Journal live` ne déclenche aucun rafraîchissement ni réévaluation algorithmique dans le composant adjacent `KPI de l'activité`.
-* **Niveau de priorité :** Haute (Priorité 2)
+En tant qu'opérateur, je veux que les données se mettent à jour toutes les 60 secondes, afin de suivre l'activité sans solliciter le serveur en continu.
 
----
+- **Constat :** l'intervalle réel est de 5 secondes, et non de 2 secondes comme l'indiquait la v1. Chaque cycle recharge aussi les dossiers, les paramètres et les analytics, même quand l'écran ne les affiche pas.
+- **Bonne pratique :** adapter la fréquence de rafraîchissement au besoin métier. La page Réglages prévoit une relecture des alertes toutes les 15 minutes : 60 secondes suffisent.
+- **KPI :** nombre de requêtes en 10 minutes, onglet actif. Départ : 487. Cible : 20 au plus.
+- **Écran :** dashboard.
+- **Critères de réussite :**
+  - étant donné le dashboard ouvert, quand 60 secondes passent, alors une seule requête est émise, vers `/api/dashboard` ;
+  - étant donné la page Réglages, quand elle s'affiche, alors elle indique l'intervalle réellement appliqué.
+- **Test :** test automatisé avec une horloge simulée, qui compte les requêtes.
+- **Lien avec Focus-Domino :** même règle que l'US 1.
 
-## Thématique 4 : Allègement des ressources & Scripts Tiers
+### US 3 : Pagination des dossiers
 
-### US 7 : Chargement asynchrone et différé des scripts tiers d'analyse
-* **Contexte :** En tant qu'administrateur système, je veux que le script tiers de feedback utilisateur ne soit chargé qu'après l'affichage complet des données métiers critiques, afin de ne pas bloquer le thread principal et d'accélérer l'accès aux données.
-* **Objectif :** Diminuer le temps de blocage de l'interface utilisateur lors du premier accès.
-* **1 bonne pratique d’éco-conception ciblée :** Charger les scripts tiers ou non indispensables de manière asynchrone ou différée (attributs `async` ou `defer`).
-* **1 KPI associé :** Temps de blocage total (*Total Blocking Time* - TBT) au démarrage de l'application.
-* **Repo ou écran concerné :** Gabarit HTML global (`index.html` / Layout de base) sur `heavy-ops`.
-* **Critère de réussite :** Les fichiers JavaScript externes d'analyse et de télémétrie se chargent exclusivement après l'événement `window.onload`.
-* **Niveau de priorité :** Moyenne (Priorité 3)
+En tant que gestionnaire, je veux voir les 20 dossiers les plus récents et charger la suite à la demande, afin de ne pas télécharger toute la file à chaque visite.
 
-### US 8 : Compression globale et nettoyage des icônes de statut (Points chauds)
-* **Contexte :** En tant que membre de la Content Team, je veux que toutes les icônes indicatrices de "points chauds" soient fusionnées, nettoyées de leurs métadonnées et converties dans un format vectoriel optimisé, afin de minimiser le poids global de l'interface graphique.
-* **Objectif :** Réduire d'au moins 60 % le poids total des ressources graphiques statiques de l'application.
-* **1 bonne pratique d’éco-conception ciblée :** Optimiser, dimensionner et compresser les images et icônes, et privilégier des formats modernes ou vectoriels légers (SVG nettoyé, WebP).
-* **1 KPI associé :** Poids cumulé des images et des éléments graphiques téléchargés (en ko).
-* **Repo ou écran concerné :** Section `Points chauds (statut)` et dossier assets graphiques de `heavy-ops`.
-* **Critère de réussite :** Aucune icône individuelle ne dépasse un poids strict de 5 ko, et toutes les métadonnées de création (logiciels de dessin, commentaires XML) sont purgées des fichiers SVG.
-* **Niveau de priorité :** Moyenne (Priorité 3)
+- **Constat :** l'API envoie 180 dossiers (145 ko), et la table en affiche 18. Le navigateur utilise les 180 pour calculer les compteurs par statut, les moyennes par équipe et les dossiers urgents. Paginer sans déplacer ces calculs rendrait les chiffres faux.
+- **Bonne pratique :** n'envoyer que les données affichées.
+- **KPI :** poids du JSON au premier chargement d'un écran. Départ : 156 ko. Cible : 31 ko au plus (- 80 %).
+- **Écran :** table, dashboard et analytics.
+- **Critères de réussite :**
+  - étant donné la table, quand elle s'ouvre, alors elle affiche les 20 dossiers les plus récents ;
+  - étant donné la table, quand je clique sur « Afficher plus », alors les 20 suivants s'ajoutent à la liste ;
+  - étant donné les 180 dossiers, quand l'API calcule les compteurs, les moyennes et les urgences, alors les résultats sont identiques à ceux d'avant ;
+  - étant donné un écran, quand il s'ouvre, alors il ne demande que les données qu'il affiche.
+- **Test :** tests d'API sur le nombre de dossiers, le poids de la réponse et les compteurs.
+- **Lien avec Focus-Domino :** afficher un seul domino, et n'envoyer que lui.
+
+## Priorité 2
+
+### US 4 : Cache HTTP des paramètres
+
+En tant qu'opérateur, je veux que mon navigateur réutilise les paramètres déjà reçus, afin de ne pas les télécharger à chaque rechargement.
+
+- **Constat :** l'endpoint `/api/referentials/statuses` de la v1 n'existe pas : les libellés de statut sont déjà dans le front. En revanche, toutes les réponses de l'API sont en `no-store`, ce qui interdit le cache.
+- **Bonne pratique :** mettre en cache les données qui changent rarement.
+- **KPI :** nombre de réponses complètes de `/api/settings` après un rechargement. Cible : 0.
+- **Écran :** Réglages.
+- **Critère de réussite :** étant donné des paramètres inchangés, quand je recharge la page, alors le navigateur utilise sa copie ou reçoit une réponse 304.
+- **Test :** test d'API sur l'en-tête `Cache-Control` et sur la réponse 304.
+- **Limite :** la réponse ne pèse que 101 octets. Le gain est faible, d'où la priorité 2.
+
+### US 5 : Graphiques à la demande
+
+En tant que manager, je veux voir d'abord la moyenne de chaque flux et ouvrir le graphique si j'en ai besoin, afin de lire l'écran plus vite.
+
+- **Constat :** les 6 graphiques sont dessinés en CSS, sans librairie. Ils représentent 72 barres, sur 364 éléments du DOM.
+- **Bonne pratique :** retirer de l'affichage par défaut ce qui n'aide pas à décider.
+- **KPI :** nombre d'éléments du DOM sur le dashboard. Cible : 300 au plus.
+- **Écran :** dashboard, section « Flux surveillés ».
+- **Critères de réussite :**
+  - étant donné le dashboard, quand il s'ouvre, alors chaque flux affiche son titre et sa moyenne, sans barres ;
+  - étant donné un flux, quand je clique sur « Voir le graphique », alors ses barres s'affichent.
+- **Test :** test de composant sur la présence des barres avant et après le clic.
+
+### US 9 : Durée de conservation des données
+
+En tant qu'utilisateur de Focus-Domino, je veux que mes données soient supprimées si je n'utilise plus le service, afin qu'elles ne soient pas conservées sans raison.
+
+- **Constat :** aucune durée n'est fixée pour les comptes inactifs, et le schéma ne garde pas la date de dernière connexion. Il faut l'ajouter. Heavy-ops lit des fichiers JSON fixes et n'a pas de vrais comptes : cette US concerne donc Focus-Domino.
+- **Bonne pratique :** fixer une durée de conservation et supprimer les données à son terme.
+- **KPI :** nombre de comptes inactifs depuis plus de 24 mois. Cible : 0.
+- **Critères de réussite :**
+  - étant donné un compte sans connexion depuis plus de 24 mois, quand la purge s'exécute, alors le compte et ses dominos sont supprimés selon les règles RG-26 et RG-27 ;
+  - étant donné un compte connecté depuis moins de 24 mois, quand la purge s'exécute, alors rien ne change.
+- **Test :** test d'intégration de la purge avec un compte inactif et un compte actif.
+- **À valider :** la durée de 24 mois, et la façon de prévenir l'utilisateur avant la suppression.
+
+## Priorité 3
+
+### US 6 : Rendus limités aux données modifiées (reportée)
+
+En tant qu'opérateur, je veux que seuls les blocs dont les données changent soient recalculés, afin que l'écran reste fluide sur un ordinateur ancien.
+
+- **Constat :** chaque cycle remplace toutes les données et relance le rendu de tout l'écran, toutes les 5 secondes.
+- **Bonne pratique :** limiter les calculs et les rendus côté navigateur.
+- **KPI :** nombre de rendus de composants dont les données n'ont pas changé, relevé avec le React Profiler. Cible : 0.
+- **Écran :** dashboard.
+- **Critère de réussite :** étant donné un rafraîchissement où seul le journal change, quand les données arrivent, alors le bloc des indicateurs n'est pas recalculé.
+- **Raison du report :** l'US 2 divise déjà ces rendus par 12. Il faut mesurer le reste avant d'ajouter du code.
+
+## User stories retirées
+
+| US de la v1 | Raison du retrait |
+| --- | --- |
+| 7. Chargement différé des scripts tiers | L'application ne charge aucun script tiers. |
+| 8. Compression des icônes de statut | L'application ne charge aucune image. Les 3 SVG du dossier `assets/` ne sont utilisés nulle part. |
