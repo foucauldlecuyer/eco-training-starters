@@ -6,19 +6,21 @@ Cette version corrige la v1 après lecture du code et mesure du build de product
 
 ## Synthèse
 
-| US | Titre | Priorité | KPI | Départ | Cible | Statut |
-| --- | --- | --- | --- | --- | --- | --- |
-| 1 | Pause du rafraîchissement quand l'onglet est caché | 1 | Requêtes, onglet caché depuis plus de 5 s | À mesurer | 0 | À faire |
-| 2 | Rafraîchissement toutes les 60 s | 1 | Requêtes en 10 min, onglet actif | 487 | 20 max | À faire |
-| 3 | Pagination des dossiers | 1 | JSON au premier chargement | 156 ko | 31 ko max | À faire |
-| 4 | Cache HTTP des paramètres | 2 | Réponses complètes de `/api/settings` après F5 | 1 | 0 | À faire |
-| 5 | Graphiques à la demande | 2 | Éléments du DOM sur le dashboard | 364 | 300 max | À faire |
-| 6 | Rendus limités aux données modifiées | 3 | Rendus de composants dont les données n'ont pas changé | À mesurer | 0 | Reportée |
-| 9 | Durée de conservation des données | 2 | Comptes inactifs depuis plus de 24 mois | Sans limite | 0 | À faire, sur Focus-Domino |
+| US | Titre | Priorité | KPI | Départ | Cible | Mesuré | Statut |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | Pause du rafraîchissement quand l'onglet est caché | 1 | Requêtes, onglet caché pendant 10 min | 480 | 0 | 0 | Faite |
+| 2 | Rafraîchissement toutes les 60 s | 1 | Requêtes en 10 min, onglet actif | 487 | 20 max | 13 | Faite |
+| 3 | Pagination des dossiers | 1 | JSON au premier chargement | 157 ko | 31 ko max | 21 ko | Faite |
+| 4 | Cache HTTP des paramètres | 2 | Réponses complètes de `/api/settings` après F5 | 1 | 0 | | À faire |
+| 5 | Graphiques à la demande | 2 | Éléments du DOM sur le dashboard | 364 | 300 max | | À faire |
+| 6 | Rendus limités aux données modifiées | 3 | Rendus de composants dont les données n'ont pas changé | À mesurer | 0 | | Reportée |
+| 9 | Durée de conservation des données | 2 | Comptes inactifs depuis plus de 24 mois | Sans limite | 0 | | À faire, sur Focus-Domino |
 
 Les US 7 et 8 de la v1 sont retirées (voir la fin du document). Les numéros ne changent pas, pour garder le lien avec le brief 2.
 
-Les US 1 à 3 partagent un budget : 150 ko au plus pour 10 minutes de dashboard actif, contre environ 19 Mo au départ. Les valeurs de départ sur 10 minutes sont extrapolées d'une mesure d'une minute, faite le 14/12/2026. Elles seront confirmées par la baseline.
+Les US 1 à 3 partagent un budget : 150 ko au plus pour 10 minutes de dashboard actif, contre 19,1 Mo au départ. Le résultat est de 104 ko. Les mesures du 14/12/2026 sont dans `docs/measures/`.
+
+À chaque PR, la CI refait la mesure et échoue si un chiffre dépasse `budget.json`.
 
 Ordre de réalisation : US 3, puis US 1 et 2. L'US 2 ne rafraîchit que `/api/dashboard`, qui doit donc déjà contenir les compteurs calculés par l'US 3.
 
@@ -58,7 +60,7 @@ En tant que gestionnaire, je veux voir les 20 dossiers les plus récents et char
 
 - **Constat :** l'API envoie 180 dossiers (145 ko), et la table en affiche 18. Le navigateur utilise les 180 pour calculer les compteurs par statut, les moyennes par équipe et les dossiers urgents. Paginer sans déplacer ces calculs rendrait les chiffres faux.
 - **Bonne pratique :** n'envoyer que les données affichées.
-- **KPI :** poids du JSON au premier chargement d'un écran. Départ : 156 ko. Cible : 31 ko au plus (- 80 %).
+- **KPI :** poids du JSON au premier chargement d'un écran. Départ : 157 ko. Cible : 31 ko au plus (- 80 %).
 - **Écran :** table, dashboard et analytics.
 - **Critères de réussite :**
   - étant donné la table, quand elle s'ouvre, alors elle affiche les 20 dossiers les plus récents ;
