@@ -15,6 +15,7 @@ Cette version corrige la v1 après lecture du code et mesure du build de product
 | 5 | Graphiques à la demande | 2 | Éléments du DOM sur le dashboard | 364 | 300 max | | À faire |
 | 6 | Rendus limités aux données modifiées | 3 | Rendus de composants dont les données n'ont pas changé | À mesurer | 0 | | Reportée |
 | 9 | Durée de conservation des données | 2 | Comptes inactifs depuis plus de 24 mois | Sans limite | 0 | | À faire, sur Focus-Domino |
+| 10 | Parcours court jusqu'au domino du jour | 1 | Temps pour consulter le domino du jour | 60 s (hypothèse) | 40 s max | | À faire, sur Focus-Domino |
 
 Les US 7 et 8 de la v1 sont retirées (voir la fin du document). Les numéros ne changent pas, pour garder le lien avec le brief 2.
 
@@ -69,6 +70,21 @@ En tant que gestionnaire, je veux voir les 20 dossiers les plus récents et char
   - étant donné un écran, quand il s'ouvre, alors il ne demande que les données qu'il affiche.
 - **Test :** tests d'API sur le nombre de dossiers, le poids de la réponse et les compteurs.
 - **Lien avec Focus-Domino :** afficher un seul domino, et n'envoyer que lui.
+
+### US 10 : Parcours court jusqu'au domino du jour
+
+En tant qu'utilisateur de Focus-Domino, je veux voir mon domino du jour dès l'ouverture, afin de savoir quoi faire sans chercher et de passer moins de temps sur l'écran.
+
+- **Constat :** dans l'ACV, le temps d'usage explique 5,1 g des 5,4 g de gain prévus. La consultation est répétée 30 fois par mois. L'écran n'est pas encore développé : cette US fixe donc une règle à respecter dès sa conception.
+- **Bonne pratique :** réduire le nombre d'étapes du parcours le plus fréquent.
+- **KPI :** temps pour consulter le domino du jour. Départ : 60 secondes, hypothèse de l'ACV. Cible : 40 secondes au plus.
+- **Écran :** domino du jour et création d'un but, dans Focus-Domino.
+- **Critères de réussite :**
+  - étant donné un utilisateur connecté qui suit une chaîne, quand il ouvre l'application, alors son domino du jour s'affiche sans aucun clic ;
+  - étant donné 3 personnes qui consultent leur domino, quand on les chronomètre, alors la moyenne est de 40 secondes au plus ;
+  - étant donné les mêmes personnes, quand elles créent un but et ses 10 dominos, alors la moyenne est de 8 minutes au plus, contre 10 dans l'ACV.
+- **Test :** test de bout en bout sur l'affichage sans clic, et parcours chronométré avec 3 personnes.
+- **Limite :** 3 personnes donnent une indication, pas une preuve statistique.
 
 ## Priorité 2
 
