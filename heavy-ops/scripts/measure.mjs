@@ -1,11 +1,21 @@
 // Measures the production build: one load per screen, then a timed dashboard session.
-// Usage: npm run build && npm run measure -- <label> [minutes]
+// Usage: npm run build && npm run measure -- <label> [minutes] [--fast] [--check]
+//   --fast   speeds up the page clock instead of waiting for the session to elapse
+//   --check  fails when a figure exceeds budget.json (10-minute sessions only)
 import { spawn } from 'node:child_process';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { parseArgs } from 'node:util';
 import { chromium } from 'playwright';
 
-const label = process.argv[2] ?? 'local';
-const minutes = Number(process.argv[3] ?? 10);
+const { values: options, positionals } = parseArgs({
+  allowPositionals: true,
+  options: { fast: { type: 'boolean', default: false }, check: { type: 'boolean', default: false } }
+});
+const label = positionals[0] ?? 'local';
+const minutes = Number(positionals[1] ?? 10);
+if (options.check && minutes !== 10) {
+  throw new Error('The budget is set for a 10-minute session.');
+}
 const API_URL = 'http://localhost:4100';
 const APP_URL = 'http://localhost:4173';
 const SCREENS = { dashboard: '/', table: '/table', analytics: '/analytics', settings: '/settings' };
@@ -51,6 +61,7 @@ async function openPage(browser, path) {
   // Without a session, the app shows the login screen instead of the measured one.
   await context.addInitScript(() => localStorage.setItem('ops-session', 'training-session'));
   const page = await context.newPage();
+  if (options.fast) await page.clock.install();
   const cdp = await context.newCDPSession(page);
   const total = { requests: 0, bytes: 0, jsonBytes: 0 };
   const apiRequests = new Set();
@@ -71,6 +82,16 @@ async function openPage(browser, path) {
   return { context, page, total };
 }
 
+async function elapse(page, ms) {
+  if (options.fast) {
+    await page.clock.runFor(ms);
+    await page.waitForLoadState('networkidle');
+    await sleep(SETTLE_MS);
+  } else {
+    await sleep(ms);
+  }
+}
+
 async function measureScreen(browser, path) {
   const { context, page, total } = await openPage(browser, path);
   const load = { requests: total.requests, kb: toKb(total.bytes), jsonKb: toKb(total.jsonBytes) };
@@ -80,8 +101,8 @@ async function measureScreen(browser, path) {
 }
 
 async function measureActiveSession(browser) {
-  const { context, total } = await openPage(browser, SCREENS.dashboard);
-  await sleep(minutes * 60_000 - SETTLE_MS);
+  const { context, page, total } = await openPage(browser, SCREENS.dashboard);
+  await elapse(page, minutes * 60_000 - SETTLE_MS);
   const result = { requests: total.requests, kb: toKb(total.bytes) };
   await context.close();
   return result;
@@ -95,12 +116,33 @@ async function measureHiddenSession(browser) {
     Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
     document.dispatchEvent(new Event('visibilitychange'));
   });
-  await sleep(HIDDEN_GRACE_MS);
+  await elapse(page, HIDDEN_GRACE_MS);
   const before = { ...total };
-  await sleep(minutes * 60_000);
+  await elapse(page, minutes * 60_000);
   const result = { requests: total.requests - before.requests, kb: toKb(total.bytes - before.bytes) };
   await context.close();
   return result;
+}
+
+function checkBudget({ screens, session }) {
+  const { screens: perScreen, tenMinuteSession: perSession } = JSON.parse(readFileSync('budget.json', 'utf8'));
+  const max = (name, value, limit) => ({ name, value, limit: '≤ ' + limit, ok: value <= limit });
+  const min = (name, value, limit) => ({ name, value, limit: '≥ ' + limit, ok: value >= limit });
+  return [
+    ...Object.entries(screens).flatMap(([name, screen]) => [
+      max(`${name}: JSON on first load (kB)`, screen.jsonKb, perScreen.maxJsonKb),
+      min(`${name}: EcoIndex`, screen.ecoIndex, perScreen.minEcoIndex)
+    ]),
+    max('dashboard: DOM elements', screens.dashboard.dom, perScreen.maxDashboardDom),
+    max('10 min, visible: data (kB)', session.active.kb, perSession.maxActiveKb),
+    max('10 min, visible: requests', session.active.requests, perSession.maxActiveRequests),
+    max('10 min, hidden: requests', session.hidden.requests, perSession.maxHiddenRequests)
+  ];
+}
+
+function toMarkdown(checks) {
+  const rows = checks.map(({ name, value, limit, ok }) => `| ${ok ? '✅' : '❌'} | ${name} | ${value} | ${limit} |`);
+  return ['## Environmental budget', '', '| | Figure | Measured | Budget |', '| --- | --- | --- | --- |', ...rows, ''].join('\n');
 }
 
 const servers = [
@@ -130,11 +172,19 @@ try {
     date: new Date().toISOString(),
     environment: { chromium: browser.version(), node: process.version, viewport: '1350x940' },
     screens,
-    session: { minutes, active, hidden }
+    session: { minutes, fast: options.fast, active, hidden }
   };
   mkdirSync('docs/measures', { recursive: true });
   writeFileSync(`docs/measures/${label}.json`, JSON.stringify(report, null, 2) + '\n');
   console.log(JSON.stringify(report, null, 2));
+
+  if (options.check) {
+    const checks = checkBudget(report);
+    const summary = toMarkdown(checks);
+    console.log(summary);
+    if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, summary);
+    if (checks.some(({ ok }) => !ok)) process.exitCode = 1;
+  }
 } finally {
   await browser?.close();
   servers.forEach((server) => server.kill());

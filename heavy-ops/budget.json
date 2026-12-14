@@ -1,0 +1,4 @@
+{
+  "screens": { "maxJsonKb": 31, "maxDashboardDom": 364, "minEcoIndex": 80 },
+  "tenMinuteSession": { "maxActiveKb": 150, "maxActiveRequests": 20, "maxHiddenRequests": 0 }
+}

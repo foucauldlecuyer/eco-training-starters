@@ -7,3 +7,4 @@ coverage
 .vite
 frontend/dist
 backend/dist
+docs/measures/ci.json
