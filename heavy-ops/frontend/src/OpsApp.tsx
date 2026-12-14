@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { NavLink, Route, Routes } from 'react-router-dom';
+import { startVisibleRefresh } from './visibleRefresh';
 
 type SummaryCard = { label: string; value: string };
 type DashboardPayload = {
@@ -39,7 +40,6 @@ type TeamSummary = {
   reviewCount: number;
 };
 type SettingsPayload = {
-  pollingMs: number;
   autoRefresh: boolean;
   retainedWidgets: string[];
 };
@@ -56,6 +56,7 @@ const STATUS_META: Record<string, { label: string; tone: string }> = {
   review: { label: 'A arbitrer', tone: 'review' }
 };
 
+const REFRESH_INTERVAL_MS = 60_000;
 const FIRST_RECORD_NUMBER = 1204;
 
 const CHART_TITLES = [
@@ -596,8 +597,8 @@ function SettingsPage() {
           </div>
           <div className="ops-summary-grid compact">
             <article className="ops-summary-card compact">
-              <span>Polling</span>
-              <strong>{settings.pollingMs} ms</strong>
+              <span>Rafraichissement</span>
+              <strong>{REFRESH_INTERVAL_MS / 1000} s</strong>
             </article>
             <article className="ops-summary-card compact">
               <span>Auto refresh</span>
@@ -657,27 +658,53 @@ function SettingsPage() {
 export default function OpsApp() {
   const [sessionToken, setSessionToken] = useState<string | null>(() => window.localStorage.getItem('ops-session'));
   const [dashboard, setDashboard] = useState<DashboardPayload | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     if (!sessionToken) {
       return;
     }
 
-    function loadDashboard() {
-      fetchJson<DashboardPayload>('/api/dashboard').then(setDashboard);
-    }
+    const controller = new AbortController();
+    const stop = startVisibleRefresh(() => {
+      fetchJson<DashboardPayload>('/api/dashboard', { signal: controller.signal })
+        .then((payload) => {
+          setDashboard(payload);
+          setLoadError(null);
+        })
+        .catch((error: Error) => {
+          if (!controller.signal.aborted) {
+            setLoadError(error.message);
+          }
+        });
+    }, REFRESH_INTERVAL_MS);
 
-    loadDashboard();
-    const timer = window.setInterval(loadDashboard, 5000);
-    return () => window.clearInterval(timer);
-  }, [sessionToken]);
+    return () => {
+      stop();
+      controller.abort();
+    };
+  }, [sessionToken, attempt]);
 
   if (!sessionToken) {
     return <LoginPage onAuthenticate={setSessionToken} />;
   }
 
   if (!dashboard) {
-    return <main className="ops-loading-shell"><p>Chargement du cockpit...</p></main>;
+    return (
+      <main className="ops-loading-shell">
+        {loadError ? (
+          <div>
+            <p className="ops-inline-error">{loadError}</p>
+            <button type="button" className="ops-load-more" onClick={() => setAttempt(attempt + 1)}>
+              Reessayer
+            </button>
+          </div>
+        ) : (
+          <p>Chargement du cockpit...</p>
+        )}
+      </main>
+    );
   }
 
   return (
